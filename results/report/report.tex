@@ -1,0 +1,75 @@
+% Build from this directory with: latexmk -xelatex report.tex
+\documentclass[12pt,a4paper]{article}
+\input{../preamble.tex}
+
+\hypersetup{
+  pdftitle={Прямая адаптация слайдинга при обобщённой гладкости},
+  pdfauthor={Исследовательский проект SLIDE}
+}
+\newcommand{\pass}{\textsf{Pass}}
+
+\begin{document}
+\begin{center}
+{\Large\bfseries Прямая адаптация слайдинга при обобщённой гладкости}\\[4pt]
+Проверка секущих, перезапуски и переход к локализованному HPE\\[4pt]
+Исследовательский отчёт проекта SLIDE
+\end{center}
+
+Мы начинаем с рекурсивного слайдинга Бородич, Гасникова
+и Ковалёва и проверяем, можно ли сохранить его при кривизне,
+которая меняется вдоль траектории. Для этого оцениваем
+кривизну на тех отрезках, которые строит алгоритм, а рабочий
+радиус увеличиваем только при необходимости.
+
+Прямая адаптация даёт глобальную гарантию без заранее известной
+границы расстояния до решения. При сильной выпуклости её можно
+перезапускать и получать геометрическое убывание расстояния.
+Оценка стоимости всё ещё зависит от кривизны на большом шаре.
+Мы объясняем, как это ограничение привело к локализованному
+HPE и какие результаты проверены в Lean. Алгоритм HPE
+и полное доказательство его оценок изложены в статье~\cite{slidehpe}.
+
+\setcounter{tocdepth}{1}
+\tableofcontents
+\clearpage
+\input{problem.tex}
+\input{classical-sliding.tex}
+\clearpage
+\input{adaptive-sliding.tex}
+\input{linear-convergence.tex}
+\clearpage
+\input{localized-hpe.tex}
+\clearpage
+\input{lean-verification.tex}
+
+\begin{thebibliography}{9}
+\raggedright
+\bibitem{borodich}
+E.~Borodich, A.~Gasnikov, D.~Kovalev.
+\textit{On Linear Convergence in Smooth Convex-Concave Bilinearly-Coupled
+Saddle-Point Optimization: Lower Bounds and Optimal Algorithms}.
+ICML, PMLR 267, pp.~5045--5100, 2025.
+\href{https://proceedings.mlr.press/v267/borodich25a.html}{PMLR}.
+
+\bibitem{gorbunov}
+E.~Gorbunov, N.~Tupitsa, S.~Choudhury, A.~Aliev, P.~Richtárik,
+S.~Horváth, M.~Takáč.
+\textit{Methods for Convex $(L_0,L_1)$-Smooth Optimization:
+Clipping, Acceleration, and Adaptivity}.
+ICLR, 2025.
+\href{https://arxiv.org/abs/2409.14989}{arXiv:2409.14989}.
+
+\bibitem{monteiro}
+R.~D.~C.~Monteiro, B.~F.~Svaiter.
+\textit{On the Complexity of the Hybrid Proximal Extragradient Method
+for the Iterates and the Ergodic Mean}.
+SIAM J.~Optim., 20(6), pp.~2755--2787, 2010.
+\href{https://doi.org/10.1137/090753127}{DOI}.
+
+\bibitem{slidehpe}
+Исследовательский проект SLIDE.
+\textit{Локализованный слайдинг для монотонных вариационных
+неравенств при обобщённой гладкости}.
+\href{../article/article.pdf}{PDF статьи}.
+\end{thebibliography}
+\end{document}

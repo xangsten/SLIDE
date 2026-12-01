@@ -28,7 +28,7 @@ theorem relative_residual {x z u e : E}
   have hsplit : z - x = (z - u) + (u - x) := by abel
   have htriangle := norm_add_le (z - u) (u - x)
   rw [← hsplit, norm_sub_rev z u] at htriangle
-  linarith
+  linarith only [htriangle, hprox, hres]
 
 /-- One certified restart contracts the distance to the exact local solution. -/
 theorem half_distance {x z : E} {Γ gap : ℝ} (hΓ : 0 < Γ) {y : E}
@@ -308,17 +308,17 @@ theorem scheduled_pass_contracts {D : Set E} (P : TwoLevel.Projection D)
   simp only [gap] at hupper ⊢
   linarith only [hupper]
 
-/-- Relative residual control yields descent with a squared-move term. -/
+/-- At the HPE tolerance `1/21`, the residual leaves a fraction `440/441`
+of the squared move in the projected descent inequality. -/
 theorem projected_descent {C : Set E} (P : TwoLevel.Projection C)
     {x u v w : E} {τ value : ℝ} (hw : w ∈ C) (hτ : 0 ≤ τ)
-    (hgap : value ≤ ⟪v, u - w⟫)
-    (hres : ‖u - x + τ • v‖ ≤ ‖u - x‖ / 21) :
-    2 * τ * value + 3 / 4 * ‖u - x‖ ^ 2 ≤
+    (hgap : value ≤ ⟪v, u - w⟫) (hres : ‖u - x + τ • v‖ ≤ ‖u - x‖ / 21) :
+    2 * τ * value + (440 / 441) * ‖u - x‖ ^ 2 ≤
       ‖x - w‖ ^ 2 - ‖P.apply (x - τ • v) - w‖ ^ 2 := by
-  have hhalf : ‖u - x + τ • v‖ ≤ ‖u - x‖ / 2 := by
-    linarith only [hres, norm_nonneg (u - x)]
-  have hsq := pow_le_pow_left₀ (norm_nonneg (u - x + τ • v)) hhalf 2
-  nlinarith only [projected_step P (x := x) hw hτ hgap, hsq]
+  have henergy := projected_step P (x := x) hw hτ hgap
+  have hresidualSq := pow_le_pow_left₀ (norm_nonneg _) hres 2
+  rw [div_pow] at hresidualSq
+  linarith only [henergy, hresidualSq]
 
 /-- The starting regularization gives the initial safety margin. -/
 theorem first_probe_bound {D : Set E} {F : E → E} {x z : E} {Γ r : ℝ}
@@ -386,63 +386,79 @@ theorem accepted_after_rejection {D : Set E} {F : E → E} {x zOld z yOld : E}
   have hbound := mul_le_mul_of_nonneg_left hold hΓ.le
   linarith only [hmul, hcap, hbound]
 
-/-- An accepted local correction gives a normal on the original feasible set
-and satisfies the relative error test. -/
+/-- The operator of the local proximal subproblem centered at `x`. -/
+def regularizedOperator (F : E → E) (x : E) (Γ : ℝ) (a : E) : E :=
+  F a + Γ • (a - x)
+
+/-- The facts about a local solve needed to certify its projection correction.
+The search establishes the radius bound for the accepted trial. -/
+structure AcceptedTrial (C : Set E) (F : E → E) (x y z : E) (r Γ L : ℝ) : Prop where
+  radius_pos : 0 < r
+  regularization_pos : 0 < Γ
+  regularization_le_lipschitz : Γ ≤ L
+  approximate_mem : y ∈ C ∩ Metric.closedBall x r
+  exact_mem : z ∈ C ∩ Metric.closedBall x r
+  solves_vi : ∀ w ∈ C ∩ Metric.closedBall x r,
+    0 ≤ ⟪regularizedOperator F x Γ z, w - z⟫
+  lipschitz : ∀ a ∈ C ∩ Metric.closedBall x r, ∀ b ∈ C ∩ Metric.closedBall x r,
+    ‖regularizedOperator F x Γ a - regularizedOperator F x Γ b‖ ≤ L * ‖a - b‖
+  accuracy : ‖y - z‖ ≤ Γ * ‖z - x‖ / (128 * L)
+  radius_bound : ‖z - x‖ ≤ 33 * r / 64
+
+/-- The projection correction yields a feasible point and a relative
+residual for the normal cone of the original set. -/
+structure StepCertificate (C : Set E) (F : E → E) (x u n : E) (Γ : ℝ) : Prop where
+  feasible : u ∈ C
+  normal : ∀ w ∈ C, ⟪n, w - u⟫ ≤ 0
+  residual : ‖u - x + Γ⁻¹ • (F u + n)‖ ≤ ‖u - x‖ / 21
+
+/-- The radius margin makes the normal to the local ball intersection
+a normal to the original feasible set. -/
 theorem corrected_certificate {C : Set E} (hC : Convex ℝ C)
-    (F : E → E) {x y z : E} {r Γ L : ℝ}
+    {F : E → E} {x y z : E} {r Γ L : ℝ}
     (Dproj : TwoLevel.Projection (C ∩ Metric.closedBall x r))
-    (hr : 0 < r) (hΓ : 0 < Γ) (hΓL : Γ ≤ L)
-    (hy : y ∈ C ∩ Metric.closedBall x r) (hz : z ∈ C ∩ Metric.closedBall x r)
-    (hVI : ∀ w ∈ C ∩ Metric.closedBall x r,
-      0 ≤ ⟪F z + Γ • (z - x), w - z⟫)
-    (hLip : ∀ a ∈ C ∩ Metric.closedBall x r, ∀ b ∈ C ∩ Metric.closedBall x r,
-      ‖(F a + Γ • (a - x)) - (F b + Γ • (b - x))‖ ≤ L * ‖a - b‖)
-    (hinner : ‖y - z‖ ≤ Γ * ‖z - x‖ / (128 * L)) (haccept : ‖z - x‖ ≤ 33 * r / 64) :
-    let FΓ := fun a => F a + Γ • (a - x)
+    (trial : AcceptedTrial C F x y z r Γ L) :
+    let FΓ := regularizedOperator F x Γ
     let u := Dproj.apply (y - L⁻¹ • FΓ y)
     let n := L • (y - u) - FΓ y
-    u ∈ C ∧ (∀ w ∈ C, ⟪n, w - u⟫ ≤ 0) ∧
-      ‖u - x + Γ⁻¹ • (F u + n)‖ ≤ ‖u - x‖ / 21 := by
+    StepCertificate C F x u n Γ := by
   intro FΓ u n
-  have h := projection_correction Dproj FΓ hΓ hΓL hy hz hVI hLip hinner
-  change (∀ w ∈ C ∩ Metric.closedBall x r, ⟪n, w - u⟫ ≤ 0) ∧
-    ‖u - z‖ ≤ ‖z - x‖ / 64 ∧
-    ‖u - x + Γ⁻¹ • (FΓ u + n - Γ • (u - x))‖ ≤ ‖u - x‖ / 21 at h
+  obtain ⟨hnormal, hnear, hresidual⟩ :=
+    projection_correction Dproj FΓ trial.regularization_pos trial.regularization_le_lipschitz
+      trial.approximate_mem trial.exact_mem trial.solves_vi trial.lipschitz trial.accuracy
+  change ‖u - x + Γ⁻¹ • (FΓ u + n - Γ • (u - x))‖ ≤ ‖u - x‖ / 21 at hresidual
   have hu : u ∈ C := (Dproj.feasible _).1
-  have huinside : ‖u - x‖ < r := by
-    have heq : u - x = (u - z) + (z - x) := by abel
-    have htri := norm_add_le (u - z) (z - x)
-    rw [← heq] at htri
-    linarith only [htri, h.2.1, haccept, hr]
-  have hnormal := normal_of_local_ball hC hu huinside h.1
-  have heq : FΓ u + n - Γ • (u - x) = F u + n := by dsimp [FΓ]; abel
-  exact ⟨hu, hnormal, by simpa only [heq] using h.2.2⟩
+  have hinside : ‖u - x‖ < r := by
+    have htriangle := norm_add_le (u - z) (z - x)
+    rw [show (u - z) + (z - x) = u - x by abel] at htriangle
+    linarith only [htriangle, hnear, trial.radius_bound, trial.radius_pos]
+  have hcancel : FΓ u + n - Γ • (u - x) = F u + n := by
+    dsimp [FΓ, regularizedOperator]
+    abel
+  exact ⟨hu, normal_of_local_ball hC hu hinside hnormal, by simpa only [hcancel] using hresidual⟩
 
-/-- An accepted correction on the local ball certifies a projected step
-against every comparison point in the original feasible set. -/
+/-- The corrected step controls the composite gap against every comparison
+point in the original feasible set. -/
 theorem corrected_descent {C : Set E} (hC : Convex ℝ C) (P : TwoLevel.Projection C)
     (f : E → ℝ) (g Q : E → E) {x y z : E} {r Γ L : ℝ}
     (Dproj : TwoLevel.Projection (C ∩ Metric.closedBall x r))
-    (hr : 0 < r) (hΓ : 0 < Γ) (hΓL : Γ ≤ L)
-    (hy : y ∈ C ∩ Metric.closedBall x r) (hz : z ∈ C ∩ Metric.closedBall x r)
-    (hVI : ∀ w ∈ C ∩ Metric.closedBall x r,
-      0 ≤ ⟪g z + Q z + Γ • (z - x), w - z⟫)
-    (hLip : ∀ a ∈ C ∩ Metric.closedBall x r, ∀ b ∈ C ∩ Metric.closedBall x r,
-      ‖(g a + Q a + Γ • (a - x)) - (g b + Q b + Γ • (b - x))‖ ≤ L * ‖a - b‖)
-    (hinner : ‖y - z‖ ≤ Γ * ‖z - x‖ / (128 * L)) (haccept : ‖z - x‖ ≤ 33 * r / 64)
+    (trial : AcceptedTrial C (fun a => g a + Q a) x y z r Γ L)
     (hsupport : ∀ u ∈ C, ∀ w ∈ C, ⟪g u, w - u⟫ ≤ f w - f u)
     (hmono : ∀ u ∈ C, ∀ w ∈ C, 0 ≤ ⟪Q u - Q w, u - w⟫) :
-    let F := fun a => g a + Q a + Γ • (a - x)
-    let u := Dproj.apply (y - L⁻¹ • F y)
-    let n := L • (y - u) - F y
+    let FΓ := regularizedOperator (fun a => g a + Q a) x Γ
+    let u := Dproj.apply (y - L⁻¹ • FΓ y)
+    let n := L • (y - u) - FΓ y
     let v := g u + Q u + n
     u ∈ C ∧ ∀ w ∈ C, 2 * Γ⁻¹ * gap f Q u w + 3 / 4 * ‖u - x‖ ^ 2 ≤
       ‖x - w‖ ^ 2 - ‖P.apply (x - Γ⁻¹ • v) - w‖ ^ 2 := by
-  intro F u n v
-  have h := corrected_certificate hC (fun a => g a + Q a) Dproj
-    hr hΓ hΓL hy hz hVI hLip hinner haccept
-  refine ⟨h.1, fun w hw => projected_descent P hw (inv_nonneg.mpr hΓ.le) ?_ h.2.2⟩
-  exact gap_le_direction (hsupport u h.1 w hw) (hmono u h.1 w hw) (h.2.1 w hw)
+  intro FΓ u n v
+  have step := corrected_certificate hC Dproj trial
+  refine ⟨step.feasible, fun w hw => ?_⟩
+  have hgap := gap_le_direction (hsupport u step.feasible w hw)
+    (hmono u step.feasible w hw) (step.normal w hw)
+  have hτ := inv_nonneg.mpr trial.regularization_pos.le
+  have henergy := projected_descent P hw hτ hgap step.residual
+  linarith only [henergy, sq_nonneg ‖u - x‖]
 
 /-- The gap is convex in the point returned by the algorithm. -/
 theorem convex_gap {C : Set E} {f : E → ℝ} (hf : ConvexOn ℝ C f)

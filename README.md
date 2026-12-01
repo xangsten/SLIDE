@@ -2,8 +2,18 @@
 
 - [Постановка задачи](<исследовательская задача.md>) описывает цель исследования и исходные статьи.
 - [Статьи и переводы](papers/) собраны в отдельной папке.
-- В [results](results/) находится [текст пути А](results/path_a_replacement.md) с формулировкой, доказательством и ссылками на Lean.
-- В [архиве](archive/) по отдельным папкам собраны ранний путь А, пути Б и В, динамические веса и общие планы. [Сравнительный обзор](archive/theory_review/) включает ранний черновик LaTeX и его разборы.
+- [Research](research/) — эксперименты, гипотезы, варианты алгоритмов и рабочие планы.
+- [Results](results/) — [отчёт о прямой адаптации](results/report/report.pdf) ([LaTeX](results/report/report.tex)) и [статья о локализованном слайдинге](results/article/article.pdf) ([LaTeX](results/article/article.tex)).
+- [Archive](archive/) — прежние версии отчёта и снятые с текущего рассмотрения материалы.
+
+## Сборка документов
+
+Оба документа используют [общую преамбулу](results/preamble.tex) и собираются XeLaTeX из своих каталогов.
+
+```sh
+(cd results/article && latexmk -xelatex article.tex)
+(cd results/report && latexmk -xelatex report.tex)
+```
 
 ## Формализация в Lean
 

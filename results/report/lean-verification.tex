@@ -1,0 +1,40 @@
+\section{Карта формализации в Lean}\label{sec:lean}
+
+Формализация находится в каталоге \code{LeanLab} репозитория
+\href{https://github.com/xangsten/SLIDE}{SLIDE}. В таблице приведены
+точки входа, по которым можно сверить доказательства.
+
+\begin{center}
+\begin{tabular}{@{}p{0.34\linewidth}p{0.60\linewidth}@{}}
+\toprule
+\textbf{Результат} & \textbf{Что проверено} \\
+\midrule
+Прямая адаптация
+& \raggedright \code{Family.pathA_of_symmetric} в \code{Restart.lean}
+собирает проверку секущих, конечность поиска кривизны и радиуса,
+глобальный зазор, бюджеты попыток, оракулов и проекций.
+\tabularnewline
+Сильная выпуклость
+& \raggedright \code{Family.pathA_of_symmetric_contracts} в
+\code{StrongConvexity.lean} проверяет сжатие расстояния
+за один полный запуск, как в следствии~\ref{cor:direct-contraction}.
+\tabularnewline
+Локализованный HPE
+& \raggedright \code{ProximalHPE.lean} проверяет сжатие внутреннего
+решателя, границу числа проб, допустимость поправки и невязку.
+Для сертифицированной последовательности проверены взвешенный
+зазор и граница числа внешних шагов.
+\tabularnewline
+Линейная сходимость HPE
+& \raggedright \code{ProximalHPELinear.lean} проверяет сжатие на
+нижнем пороге, усиление при сильной монотонности и критерий
+остановки по невязке.
+\tabularnewline
+\bottomrule
+\end{tabular}
+\end{center}
+
+Построение всей траектории HPE из псевдокода, формирование
+$2n$ уровней и полный покомпонентный оракульный подсчёт даны
+в текстовом доказательстве статьи~\cite{slidehpe}. У прямой
+адаптации итоговая теорема проверена целиком.

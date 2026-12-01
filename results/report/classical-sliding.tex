@@ -1,0 +1,46 @@
+\subsection{Как исходный слайдинг распределяет работу}\label{sec:classical-algorithm}
+
+В алгоритме Бородич, Гасникова и Ковалёва~\cite{borodich}
+модель пары $(p_i,Q_i)$ сохраняется на весь вложенный
+цикл. В листе минимизируем сумму моделей, а при возврате
+уточняем среднее и центры. На рис.~\ref{fig:recursion}
+видно, откуда берётся произведение длин циклов $T_1\cdots T_i$
+в стоимости уровня $i$.
+
+\begin{figure}[!htbp]
+\centering
+\begin{tikzpicture}[x=1cm,y=0.66cm]
+  \foreach \a/\b/\c/\d in {
+    0/0/-3.2/-1,0/0/3.2/-1,
+    -3.2/-1/-4.8/-2,-3.2/-1/-1.6/-2,
+    3.2/-1/1.6/-2,3.2/-1/4.8/-2,
+    -4.8/-2/-5.6/-3,-4.8/-2/-4/-3,
+    -1.6/-2/-2.4/-3,-1.6/-2/-.8/-3,
+    1.6/-2/.8/-3,1.6/-2/2.4/-3,
+    4.8/-2/4/-3,4.8/-2/5.6/-3}{
+    \draw[thin] (\a,\b) -- (\c,\d);
+  }
+  \node[slide vertex] at (0,0) {};
+  \foreach \x in {-3.2,3.2}{\node[slide vertex] at (\x,-1) {};}
+  \foreach \x in {-4.8,-1.6,1.6,4.8}{\node[slide vertex] at (\x,-2) {};}
+  \foreach \x in {-5.6,-4,-2.4,-.8,.8,2.4,4,5.6}{
+    \node[rectangle,draw,fill=white,minimum size=3.2pt,inner sep=0pt] at (\x,-3) {};
+  }
+  \node[font=\small,anchor=east] at (-6,0) {$k=1$};
+  \node[font=\small,anchor=east] at (-6,-1) {$k=2$};
+  \node[font=\small,anchor=east] at (-6,-2) {$k=3$};
+  \node[font=\small,anchor=east] at (-6,-3) {$k=4$};
+  \node[font=\small,anchor=west] at (6,0) {1 вызов};
+  \node[font=\small,anchor=west] at (6,-1) {2 вызова};
+  \node[font=\small,anchor=west] at (6,-2) {4 вызова};
+  \node[font=\small,anchor=west] at (6,-3) {8 минимумов};
+\end{tikzpicture}
+\caption{Дерево вызовов при $n=3$ и $T_1=T_2=T_3=2$.
+Кружок обозначает вызов уровня с собственным циклом,
+квадрат обозначает лист.}\label{fig:recursion}
+\end{figure}
+
+При глобальной $L_i$-липшицевости градиента, фиксированном $n$
+и той же мере точности следствие~4.6 даёт масштаб
+$\max\{1,\sqrt{L_i/\rho},M_i/\rho\}$ для обоих оракулов пары.
+Исходный псевдокод приведён в приложении~E статьи~\cite{slidehpe}.

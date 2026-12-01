@@ -1,0 +1,108 @@
+\section{Исходный слайдинг и его связь с локализованным HPE}
+\label{app:classical}
+
+Алгоритм~\ref{alg:classical} записывает \emph{Algorithm~1} из
+приложения~B работы Бородич, Гасникова и Ковалёва~\cite{borodich}
+в тех же обозначениях, что и внутренний проход
+алгоритма~\ref{alg:pass}. В исходной схеме один уровень отвечает
+за пару $(p_i,Q_i)$ целиком. Метрика задаётся матрицей $P\succ0$,
+$\norm{z}_P^2=z^\top Pz$. На вход подаются глобальные константы
+$L_i,M_i$ в этой метрике, веса $\alpha_t$ из \eqref{eq:schedule}
+и длины циклов $T_i$.
+
+Вектор $U$ хранит центры всех уровней. Его передают по ссылке,
+чтобы очередной вызов начинался с центров, вычисленных при
+предыдущем спуске. Пара $(\beta,b)$ описывает замену координат
+$z\mapsto\beta z+b$. Список $\mathcal M$ содержит уже построенные
+модели, а $[\mathcal M,m]$ означает добавление модели $m$.
+
+\begin{algorithm}[H]
+\caption{Классический рекурсивный слайдинг~\cite{borodich}}
+\label{alg:classical}
+\begin{algorithmic}[1]
+\REQUIRE $x_0\in C$, $P\succ0$, sorted pairs $(p_i,Q_i)$,
+  weights $\alpha_t$, loop lengths $T_i$, constants $L_i,M_i$.
+\STATE $U_i\gets x_0$ and $s_i\gets\prod_{j=1}^i\alpha_{T_j-1}$ for all $i$.
+\RETURN $\textsf{ClassicalPass}(1,1,0,\varnothing;U)$.
+\STATE \textbf{procedure} $\textsf{ClassicalPass}(k,\beta,b,\mathcal M;U)$,
+  with $U$ passed by reference
+\IF{$k=n+1$}
+  \RETURN $\arg\min_{z\in C}\sum_{m\in\mathcal M}m(z)$.
+\ENDIF
+\STATE $y\gets U_k$.
+\FOR{$t=0,\ldots,T_k-1$}
+  \STATE $u\gets U_k$, $\alpha\gets\alpha_t$, $\beta'\gets\beta\alpha$,
+    $b'\gets b+\beta(1-\alpha)y$.
+  \STATE $g\gets\nabla p_k(\beta'u+b')$, $q\gets Q_k(u)$,
+    $H\gets\beta'(L_k+M_k/s_k)$.
+  \STATE $m(z)\gets(H/2)\norm{z-u}_P^2+\ip{g+q}{z}$.
+  \STATE $v\gets\textsf{ClassicalPass}(k+1,\beta',b',[\mathcal M,m];U)$.
+  \STATE $y\gets(1-\alpha)y+\alpha v$,\quad
+    $U_k\gets v+(HP)^{-1}(q-Q_k(v))$.
+\ENDFOR
+\RETURN $y$.
+\end{algorithmic}
+\end{algorithm}
+
+Для относительного зазора с коэффициентом $\rho$ в норме $P$
+следствие~4.6 и приложение~L исходной статьи используют
+$\varepsilon_{\rm cl}=\rho/n$. Пары сортируют по возрастанию
+$h_i^{\rm cl}=\max\{1,\sqrt{L_i/\varepsilon_{\rm cl}},
+M_i/\varepsilon_{\rm cl}\}$ и берут
+$T_1=\ceil{2h_1^{\rm cl}}$,
+$T_i=\ceil{2h_i^{\rm cl}/h_{i-1}^{\rm cl}}$ при $i>1$.
+Гарантия предполагает $L_i+M_i>0$ на каждом уровне.
+При $P=I$ получаем ту же меру точности, что в
+\eqref{eq:relative}.
+
+\newpage
+\subsection{Что сохраняется в рекурсии и что меняет HPE}
+
+В обоих проходах строим квадратичную модель на текущем уровне,
+передаём её дочернему вызову и усредняем его выход.
+Пока дочерний вызов работает, текущая модель готова и её
+градиент повторно не запрашивается. Так возникает разделение
+работы между уровнями. В локализованной схеме внешний цикл
+алгоритма~\ref{alg:hpe} управляет тем, где и с какой
+точностью выполняются эти проходы.
+
+\begin{center}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.35\linewidth}p{0.38\linewidth}@{}}
+\toprule
+& \textbf{Классический слайдинг} & \textbf{Локализованный HPE} \\
+\midrule
+Множество
+& \raggedright Один проход на $C$ в метрике $P$.
+& \raggedright Серия проходов на $D=C\cap\ball_r(x)$
+в евклидовой норме с переносом центра $x$. \tabularnewline
+Кривизна модели
+& \raggedright Задана глобальной константой $L_i$.
+& \raggedright Локальная константа $\widehat L_i(x)$
+вычисляется из градиента в центре. \tabularnewline
+Уровни рекурсии
+& \raggedright Градиент и оператор пары работают на одном уровне
+с общим расписанием.
+& \raggedright Пара образует два уровня. При фиксированной $\Gamma$
+градиентный масштаб задаёт $\widehat L_i(x)$, операторный --- $M_i$. \tabularnewline
+Поправка и выход
+& \raggedright Операторная поправка обновляет центр уровня.
+Выходом служит среднее корневого вызова.
+& \raggedright Внутренняя поправка проектируется на $D$.
+Внешняя поправка даёт сертификат невязки и обновляет центр на $C$.
+Для зазора возвращается среднее принятых точек $u$. \tabularnewline
+Вызовы при $P=I$
+& \raggedright Общий масштаб $\max\{1,\sqrt{L_i/\rho},M_i/\rho\}$
+для обоих оракулов при фиксированном $n$.
+& \raggedright Раздельные бюджеты \eqref{eq:gradient-budget} и
+\eqref{eq:operator-budget} с учётом всех проб. \tabularnewline
+\bottomrule
+\end{tabular}
+\end{center}
+
+При обычной гладкости уровни можно разнести и в классическом
+проходе. Пример после теоремы~\ref{thm:main} показывает, что
+даёт локализация дополнительно. На большом шаре единая константа
+кривизны может быть экспоненциально большой, а в оценках HPE
+вклад начального расстояния контролируется через малые
+шары и кривизну в решении. При сравнении стоимости нужно также учитывать
+число внешних шагов, глубину $2n$ и работу проекций.

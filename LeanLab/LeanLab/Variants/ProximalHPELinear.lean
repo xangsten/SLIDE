@@ -81,13 +81,12 @@ theorem projected_distance_decrease [ProperSpace E] {C Z : Set E} (P : TwoLevel.
       Metric.infDist x Z ^ 2 := by
   obtain ⟨z, hz, hdist⟩ := hZ.exists_infDist_eq_dist hZn x
   rw [dist_eq_norm] at hdist
-  have hproj := projected_step P (x := x) (hZC hz) hτ (hdir z hz)
+  have hproj := projected_descent P (hZC hz) hτ (hdir z hz) hres
   have hnext := Metric.infDist_le_dist_of_mem (x := P.apply (x - τ • v)) hz
   rw [dist_eq_norm] at hnext
   have hnextSq := pow_le_pow_left₀ Metric.infDist_nonneg hnext 2
-  have hresSq := pow_le_pow_left₀ (norm_nonneg _) hres 2
   rw [hdist]
-  nlinarith only [hproj, hnextSq, hresSq]
+  linarith only [hproj, hnextSq]
 
 /-- At the regularization floor Γ = 1/κ, the projected update contracts
 squared distance. The computed residual is a stopping certificate. -/
@@ -119,18 +118,17 @@ theorem projected_strong_monotone_rate {C : Set E} (P : TwoLevel.Projection C)
     (hvi : μ * ‖u - z‖ ^ 2 ≤ ⟪v, u - z⟫)
     (hres : ‖u - x + μ⁻¹ • v‖ ≤ ‖u - x‖ / 21) :
     ‖P.apply (x - μ⁻¹ • v) - z‖ ^ 2 ≤ (221 / 661) * ‖x - z‖ ^ 2 := by
-  have hstep := projected_step P (x := x) hz (inv_nonneg.mpr hμ.le) hvi
+  have hstep := projected_descent P hz (inv_nonneg.mpr hμ.le) hvi hres
   have hleft : 2 * μ⁻¹ * (μ * ‖u - z‖ ^ 2) = 2 * ‖u - z‖ ^ 2 := by
     rw [← mul_assoc, mul_assoc 2, inv_mul_cancel₀ hμ.ne', mul_one]
   rw [hleft] at hstep
-  have hresSq := pow_le_pow_left₀ (norm_nonneg _) hres 2
   have ht := norm_add_le (x - u) (u - z)
   rw [show (x - u) + (u - z) = x - z by abel, norm_sub_rev x u] at ht
   have htSq := pow_le_pow_left₀ (norm_nonneg _) ht 2
   have hweighted : (440 / 661) * ‖x - z‖ ^ 2 ≤
       (440 / 441) * ‖u - x‖ ^ 2 + 2 * ‖u - z‖ ^ 2 := by
     nlinarith only [htSq, sq_nonneg ((440 / 441) * ‖u - x‖ - 2 * ‖u - z‖)]
-  nlinarith only [hstep, hresSq, hweighted]
+  linarith only [hstep, hweighted]
 
 /-- An accepted trial stays in a local error-bound neighborhood if the
 outer iterate is in a ball of one third of its radius around a solution. -/
@@ -138,12 +136,10 @@ theorem corrected_point_near_solution {C : Set E} (P : TwoLevel.Projection C)
     {x u v z : E} {τ : ℝ} (hz : z ∈ C) (hτ : 0 ≤ τ) (hdir : 0 ≤ ⟪v, u - z⟫)
     (hres : ‖u - x + τ • v‖ ≤ ‖u - x‖ / 21) :
     ‖u - z‖ ≤ 3 * ‖x - z‖ := by
-  have hstep := projected_step P (x := x) hz hτ hdir
-  have hresSq := pow_le_pow_left₀ (norm_nonneg _) hres 2
+  have hstep := projected_descent P hz hτ hdir hres
   have hmove : ‖u - x‖ ≤ 2 * ‖x - z‖ := by
     apply le_of_pow_le_pow_left₀ (n := 2) (by decide) (by positivity)
-    nlinarith only [hstep, hresSq, sq_nonneg ‖P.apply (x - τ • v) - z‖,
-      sq_nonneg ‖u - x‖]
+    linarith only [hstep, sq_nonneg ‖P.apply (x - τ • v) - z‖, sq_nonneg ‖u - x‖]
   have ht := norm_add_le (u - x) (x - z)
   rw [show (u - x) + (x - z) = u - z by abel] at ht
   linarith only [ht, hmove]
@@ -154,30 +150,25 @@ theorem corrected_floor_rate [ProperSpace E] {C Z : Set E} (hC : Convex ℝ C)
     (P : TwoLevel.Projection C) (hZ : IsClosed Z) (hZn : Z.Nonempty) (hZC : Z ⊆ C)
     (F : E → E) {x y z : E} {r κ L : ℝ}
     (Dproj : TwoLevel.Projection (C ∩ Metric.closedBall x r))
-    (hr : 0 < r) (hκ : 0 < κ) (hL : κ⁻¹ ≤ L)
-    (hy : y ∈ C ∩ Metric.closedBall x r) (hz : z ∈ C ∩ Metric.closedBall x r)
-    (hVI : ∀ w ∈ C ∩ Metric.closedBall x r, 0 ≤ ⟪F z + κ⁻¹ • (z - x), w - z⟫)
-    (hLip : ∀ a ∈ C ∩ Metric.closedBall x r, ∀ b ∈ C ∩ Metric.closedBall x r,
-      ‖(F a + κ⁻¹ • (a - x)) - (F b + κ⁻¹ • (b - x))‖ ≤ L * ‖a - b‖)
-    (hinner : ‖y - z‖ ≤ κ⁻¹ * ‖z - x‖ / (128 * L))
-    (haccept : ‖z - x‖ ≤ 33 * r / 64)
+    (trial : AcceptedTrial C F x y z r κ⁻¹ L)
     (hsol : ∀ s ∈ Z, ∀ w ∈ C, 0 ≤ ⟪F s, w - s⟫)
     (hmono : ∀ u ∈ C, ∀ s ∈ Z, 0 ≤ ⟪F u - F s, u - s⟫)
     (herror : ∀ u ∈ C, ∀ n, (∀ w ∈ C, ⟪n, w - u⟫ ≤ 0) →
       Metric.infDist u Z ≤ κ * ‖F u + n‖) :
-    let FΓ := fun a => F a + κ⁻¹ • (a - x)
+    let FΓ := regularizedOperator F x κ⁻¹
     let u := Dproj.apply (y - L⁻¹ • FΓ y)
     let v := F u + (L • (y - u) - FΓ y)
     u ∈ C ∧
       Metric.infDist (P.apply (x - κ • v)) Z ^ 2 ≤ (1409 / 1849) * Metric.infDist x Z ^ 2 ∧
       (κ * ‖v‖) ^ 2 ≤ (11 / 10) * Metric.infDist x Z ^ 2 := by
   intro FΓ u v
-  obtain ⟨hu, hnormal, hres⟩ :=
-    corrected_certificate hC F Dproj hr (inv_pos.mpr hκ) hL hy hz hVI hLip hinner haccept
+  have step := corrected_certificate hC Dproj trial
+  have hκ : 0 < κ := inv_pos.mp trial.regularization_pos
   have hdir (s : E) (hs : s ∈ Z) : 0 ≤ ⟪v, u - s⟫ :=
-    direction_nonneg_at_solution hu (hsol s hs) (hmono u hu s hs) (hnormal s (hZC hs))
-  exact ⟨hu, projected_floor_rate P hZ hZn hZC hκ hdir
-    (by simpa only [inv_inv] using hres) (herror u hu _ hnormal)⟩
+    direction_nonneg_at_solution step.feasible (hsol s hs) (hmono u step.feasible s hs)
+      (step.normal s (hZC hs))
+  exact ⟨step.feasible, projected_floor_rate P hZ hZn hZC hκ hdir
+    (by simpa only [inv_inv] using step.residual) (herror u step.feasible _ step.normal)⟩
 
 omit [NormedAddCommGroup E] [InnerProductSpace ℝ E] in
 /-- A prefix contracts geometrically with the number of floor steps. Its
@@ -196,10 +187,7 @@ theorem mixed_step_bounds (e : ℕ → ℝ) (floor : ℕ → Prop) [DecidablePre
       (fun k hk => hlong k (Nat.lt_succ_of_lt hk))
     have hnotFloor : n ∉ (Finset.range n).filter floor := by simp
     have hnotLong : n ∉ (Finset.range n).filter (fun k => ¬floor k) := by simp
-    have hrange : Finset.range (n + 1) = insert n (Finset.range n) := by
-      ext j
-      simp only [Finset.mem_range, Finset.mem_insert]
-      omega
+    have hrange := Finset.range_add_one (n := n)
     by_cases hn : floor n
     · have hstep := hfloor n (Nat.lt_succ_self _) hn
       have hqmul := mul_le_mul_of_nonneg_right hq₁ (hnonneg n)
